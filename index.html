@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Naija Route Planner - Final Stable</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+        #control-panel { background: #ffffff; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); z-index: 1000; border-bottom: 2px solid #eee; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 12px; }
+        input { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; outline: none; }
+        input:focus { border-color: #007bff; }
+        button { padding: 12px 24px; background: #007bff; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.2s; }
+        button:hover { background: #0056b3; }
+        #status { font-size: 14px; color: #666; font-weight: 500; margin-top: 5px; }
+        #map { flex-grow: 1; width: 100%; background: #f0f0f0; }
+    </style>
+</head>
+<body>
+
+<div id="control-panel">
+    <div class="input-group">
+        <input type="text" id="start" placeholder="Enter Start (e.g., Ikeja)">
+        <input type="text" id="end" placeholder="Enter Destination (e.g., Lekki)">
+        <button onclick="getRoute()">Get Directions</button>
+    </div>
+    <div id="status">Ready to navigate Nigeria 🇳🇬</div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // Verified API Key from your files
+    const API_KEY = 'HnVUaWiRst64AFqBqoeUgmgq28nCaqND'; 
+    let map, routeLine;
+
+    // 1. Initialize Map Immediately
+    window.onload = () => {
+        map = L.map('map').setView([6.5244, 3.3792], 12); // Lagos
+        L.tileLayer(`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${API_KEY}`, {
+            attribution: '© TomTom'
+        }).addTo(map);
+    };
+
+    // 2. Main Logic (Direct API Calls - No plugins to break)
+    async function getRoute() {
+        const startQuery = document.getElementById('start').value;
+        const endQuery = document.getElementById('end').value;
+        const status = document.getElementById('status');
+
+        if (!startQuery || !endQuery) return alert("Enter both locations");
+
+        status.innerText = "🔍 Finding locations...";
+        
+        try {
+            // Find Coordinates
+            const startPoint = await search(startQuery);
+            const endPoint = await search(endQuery);
+
+            if (!startPoint || !endPoint) {
+                status.innerText = "❌ Could not find one of those places.";
+                return;
+            }
+
+            status.innerText = "🏎️ Calculating route...";
+
+            // Get Routing Data directly from TomTom
+            const routeUrl = `https://api.tomtom.com/routing/1/calculateRoute/${startPoint.lat},${startPoint.lon}:${endPoint.lat},${endPoint.lon}/json?key=${API_KEY}`;
+            const routeRes = await fetch(routeUrl);
+            const routeData = await routeRes.json();
+
+            // Draw the line on the map
+            const points = routeData.routes[0].legs[0].points.map(p => [p.latitude, p.longitude]);
+            
+            if (routeLine) map.removeLayer(routeLine);
+            routeLine = L.polyline(points, {color: '#007bff', weight: 6, opacity: 0.8}).addTo(map);
+            
+            map.fitBounds(routeLine.getBounds(), {padding: [40, 40]});
+            status.innerText = "✅ Route Displayed!";
+
+        } catch (err) {
+            status.innerText = "⚠️ Error: Check your connection or API key.";
+            console.error(err);
+        }
+    }
+
+    async function search(query) {
+        const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(query)}.json?key=${API_KEY}&countrySet=NG&limit=1`;
+        const res = await fetch(url);
+        const data = await res.json();
+        return data.results[0]?.position;
+    }
+</script>
+
+</body>
+</html>
